@@ -14464,6 +14464,23 @@ Error generating stack: ` + i.message + `
                 <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
                 <span id="cSndTxt">ACTIVAR SONIDO</span>
               </button>
+              <div class="sx-pb" id="cPB">
+                <div class="sx-volwrap">
+                  <div class="sx-volpop" id="cVolPop"><input class="sx-vol" id="cVol" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen"></div>
+                  <button class="sx-pbtn" id="cVolBtn" type="button" aria-label="Volumen" aria-expanded="false">
+                    <svg class="i-vol" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+                    <svg class="i-mute" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+                  </button>
+                </div>
+                <button class="sx-pbtn sx-pbtn--main" id="cPP" type="button" aria-label="Pausar o reanudar el video">
+                  <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                  <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7 4l13 8-13 8z"/></svg>
+                </button>
+                <button class="sx-pbtn" id="cFs" type="button" aria-label="Pantalla completa">
+                  <svg class="i-fs" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                  <svg class="i-fsx" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+                </button>
+              </div>
             </div>
             <div class="sx-cine-bar">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
@@ -14559,7 +14576,7 @@ Error generating stack: ` + i.message + `
           syncSnd();
           select(s.i, true);
           if (cVid.getAttribute("src")) {
-            cVid.muted = false;
+            cVid.muted = !mqWide.matches && vol === 0;
             cVid.play().catch(() => {
             });
           }
@@ -14694,7 +14711,8 @@ Error generating stack: ` + i.message + `
       const cine = $("#cine"), box = $(".sx-cine-box", cine);
       const cMedia = $("#cMedia"), cImg = $("#cImg"), cVid = $("#cVid"), cPend = $("#cPend"), cPendName = $("#cPendName");
       const cTitle = $("#cTitle"), cSnd = $("#cSnd"), cSndTxt = $("#cSndTxt");
-      const cPrev = $("#cPrev"), cNext = $("#cNext"), cClose = $("#cClose");
+      const cPrev = $("#cPrev"), cNext = $("#cNext"), cClose = $("#cClose"), cPP = $("#cPP");
+      const cFs = $("#cFs"), cVolBtn = $("#cVolBtn"), cVol = $("#cVol"), cPB = $("#cPB");
       let cur = -1, open = false, pinned = false, soundOn = false;
       let hideT = 0, loadT = 0, lastFocus = null;
       function placeCine() {
@@ -14713,6 +14731,67 @@ Error generating stack: ` + i.message + `
         cSnd.setAttribute("aria-pressed", String(soundOn));
         cSndTxt.textContent = soundOn ? "SILENCIAR" : "ACTIVAR SONIDO";
       }
+      let vol = 1, lastVol = 1, volT = 0;
+      try {
+        const sv = parseFloat(localStorage.getItem("pgVol"));
+        if (!isNaN(sv)) vol = Math.max(0, Math.min(1, sv));
+      } catch (e6) {
+      }
+      if (vol > 0) lastVol = vol;
+      function saveVol() {
+        try {
+          localStorage.setItem("pgVol", String(vol));
+        } catch (e6) {
+        }
+      }
+      function applyVol() {
+        try {
+          cVid.volume = vol;
+        } catch (e6) {
+        }
+        cVid.muted = vol === 0 || !soundOn;
+        cVol.value = String(Math.round(vol * 100));
+        cVol.style.setProperty("--v", Math.round(vol * 100) + "%");
+        cPB.classList.toggle("is-muted", cVid.muted);
+      }
+      function volOpen(o) {
+        clearTimeout(volT);
+        cPB.classList.toggle("vol-open", o);
+        cVolBtn.setAttribute("aria-expanded", String(o));
+        if (o) volT = setTimeout(() => volOpen(false), 3500);
+      }
+      cVolBtn.addEventListener("click", (e6) => {
+        e6.stopPropagation();
+        if (!cPB.classList.contains("vol-open")) {
+          volOpen(true);
+          return;
+        }
+        if (cVid.muted) {
+          soundOn = true;
+          vol = lastVol || 1;
+        } else {
+          lastVol = vol || lastVol;
+          vol = 0;
+        }
+        saveVol();
+        applyVol();
+        volOpen(false);
+      });
+      cVol.addEventListener("input", () => {
+        vol = parseInt(cVol.value, 10) / 100;
+        if (vol > 0) {
+          soundOn = true;
+          lastVol = vol;
+        }
+        applyVol();
+        clearTimeout(volT);
+        volT = setTimeout(() => volOpen(false), 3500);
+      });
+      cVol.addEventListener("change", () => {
+        saveVol();
+        volT = setTimeout(() => volOpen(false), 900);
+      });
+      cVid.addEventListener("volumechange", () => cPB.classList.toggle("is-muted", cVid.muted || cVid.volume === 0));
       function setPoster(s) {
         let fallback = false;
         cImg.hidden = false;
@@ -14729,7 +14808,9 @@ Error generating stack: ` + i.message + `
       function loadVideo(s) {
         cPend.hidden = true;
         cMedia.classList.remove("is-playing");
-        cVid.muted = !soundOn;
+        if (!mqWide.matches && vol > 0) soundOn = true;
+        if (!mqWide.matches) applyVol();
+        else cVid.muted = !soundOn;
         cVid.src = videoSrc(s);
         const p = cVid.play();
         if (p && p.catch) p.catch((err) => {
@@ -14743,7 +14824,14 @@ Error generating stack: ` + i.message + `
         });
       }
       cVid.addEventListener("ended", () => closeCine(false));
-      cVid.addEventListener("playing", () => cMedia.classList.add("is-playing"));
+      cVid.addEventListener("playing", () => {
+        cMedia.classList.add("is-playing");
+        cMedia.classList.remove("is-paused");
+      });
+      cVid.addEventListener("play", () => cMedia.classList.remove("is-paused"));
+      cVid.addEventListener("pause", () => {
+        if (open && cVid.getAttribute("src") && !cVid.ended) cMedia.classList.add("is-paused");
+      });
       cVid.addEventListener("error", () => {
         if (!cVid.getAttribute("src")) return;
         cPend.hidden = false;
@@ -14765,7 +14853,10 @@ Error generating stack: ` + i.message + `
           document.body.style.overflow = "hidden";
           cine.setAttribute("role", "dialog");
           cine.setAttribute("aria-modal", "true");
-          if (pin) cClose.focus({ preventScroll: true });
+          if (pin) {
+            cine.setAttribute("tabindex", "-1");
+            cine.focus({ preventScroll: true });
+          }
         }
         if (changed) {
           const s = ALL[i];
@@ -14773,8 +14864,10 @@ Error generating stack: ` + i.message + `
           cPendName.textContent = `Aqu\xED va el video de ${s.name}`;
           setPoster(s);
           cMedia.classList.remove("is-playing");
+          cMedia.classList.remove("is-paused");
           cPend.hidden = true;
           cVid.pause();
+          cMedia.classList.remove("is-paused");
           clearTimeout(loadT);
           loadT = setTimeout(() => loadVideo(s), pin || !wide ? 0 : 160);
         }
@@ -14785,6 +14878,12 @@ Error generating stack: ` + i.message + `
         if (!open) return;
         open = false;
         pinned = false;
+        volOpen(false);
+        hideUi();
+        try {
+          if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } catch (e6) {
+        }
         stage.classList.remove("is-cine");
         cards.forEach((c) => c.classList.remove("is-active"));
         cine.classList.remove("show");
@@ -14817,8 +14916,64 @@ Error generating stack: ` + i.message + `
         if (soundOn) cVid.play().catch(() => {
         });
       });
+      cPP.addEventListener("click", (e6) => {
+        e6.stopPropagation();
+        if (!cVid.getAttribute("src")) return;
+        cVid.paused ? cVid.play().catch(() => {
+        }) : cVid.pause();
+      });
+      const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+      let uiT = 0;
+      function hideUi() {
+        clearTimeout(uiT);
+        cMedia.classList.remove("fs-ui");
+      }
+      function showUi() {
+        cMedia.classList.add("fs-ui");
+        clearTimeout(uiT);
+        uiT = setTimeout(() => {
+          if (cPB.classList.contains("vol-open")) showUi();
+          else hideUi();
+        }, 3500);
+      }
+      const exitFs = () => {
+        try {
+          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } catch (er) {
+        }
+      };
+      ["pointerdown", "input"].forEach((ev) => cPB.addEventListener(ev, () => {
+        if (fsEl()) showUi();
+      }));
+      cFs.addEventListener("click", (e6) => {
+        e6.stopPropagation();
+        try {
+          if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+          else if (cine.requestFullscreen) cine.requestFullscreen({ navigationUI: "hide" }).catch(() => {
+          });
+          else if (cine.webkitRequestFullscreen) cine.webkitRequestFullscreen();
+          else if (cVid.webkitEnterFullscreen) cVid.webkitEnterFullscreen();
+        } catch (er) {
+        }
+      });
+      const onFsChange = () => {
+        cMedia.classList.toggle("is-fs", !!fsEl());
+        hideUi();
+      };
+      on(document, "fullscreenchange", onFsChange);
+      on(document, "webkitfullscreenchange", onFsChange);
       cMedia.addEventListener("click", (e6) => {
-        if (e6.target.closest("button") || !cVid.getAttribute("src")) return;
+        if (e6.target.closest("button, .sx-pb")) return;
+        if (!mqWide.matches) {
+          if (fsEl()) {
+            if (cMedia.classList.contains("fs-ui")) exitFs();
+            else showUi();
+            return;
+          }
+          closeCine(false);
+          return;
+        }
+        if (!cVid.getAttribute("src")) return;
         cVid.paused ? cVid.play().catch(() => {
         }) : cVid.pause();
       });
@@ -14845,7 +15000,7 @@ Error generating stack: ` + i.message + `
           return;
         }
         if (e6.key === "Tab" && !mqWide.matches) {
-          const f = [cSnd, cPrev, cNext, cClose];
+          const f = [cVolBtn, cPP, cFs];
           const first = f[0], last = f[f.length - 1];
           if (e6.shiftKey && document.activeElement === first) {
             e6.preventDefault();
@@ -14857,6 +15012,7 @@ Error generating stack: ` + i.message + `
         }
       });
       syncSnd();
+      applyVol();
       return () => {
         offs.forEach((f) => f());
         if (bgIo) bgIo.disconnect();
@@ -15392,11 +15548,18 @@ Error generating stack: ` + i.message + `
       let dots = Array.from(hero.querySelectorAll(".hdot"));
       let cur = 0, timer = null, dragging = false, moved = false;
       let n = slides.length, half = Math.floor(n / 2);
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduce = false;
       const layout = (d) => {
         slides.forEach((el, i) => {
           const o = (i - cur + n + half) % n - half;
           const p = o + d;
+          const prev = el.dataset.p === void 0 ? p : parseFloat(el.dataset.p);
+          if (Math.abs(p - prev) > 1.5) {
+            el.classList.add("snap");
+            void el.offsetWidth;
+            requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("snap")));
+          }
+          el.dataset.p = String(p);
           el.style.setProperty("--p", String(p));
           el.style.setProperty("--a", String(Math.min(1, Math.abs(p))));
           el.classList.toggle("far", Math.abs(o) > 1);
@@ -15423,7 +15586,32 @@ Error generating stack: ` + i.message + `
         setTimeout(() => hero.classList.remove("intro"), 3e3);
       }
       layout(0);
-      hero.classList.add("rdy");
+      let introT = null;
+      if (mq.matches && !reduce) {
+        hero.classList.add("pgin");
+        const first = slides[0];
+        const imgs = Array.from(first.querySelectorAll("img"));
+        const waits = imgs.map((im2) => im2.decode ? im2.decode().catch(() => {
+        }) : Promise.resolve());
+        try {
+          if (document.fonts && document.fonts.ready) waits.push(document.fonts.ready);
+        } catch (e6) {
+        }
+        let went = false;
+        const go2 = () => {
+          if (went) return;
+          went = true;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            hero.classList.add("rdy");
+            hero.classList.add("go");
+            introT = setTimeout(() => hero.classList.remove("pgin", "go"), 2600);
+          }));
+        };
+        Promise.all(waits).then(go2);
+        setTimeout(go2, 2500);
+      } else {
+        hero.classList.add("rdy");
+      }
       const onMq = () => {
         if (!mq.matches || !hero.querySelector(".hslide.v1")) return;
         dropVideo();
